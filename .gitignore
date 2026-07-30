@@ -1,0 +1,38 @@
+# Environment files
+.env
+.env.*
+
+# Python bytecode and caches
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+venv/
+.venv/
+
+# Node / Next.js
+node_modules/
+.next/
+dist/
+build/
+coverage/
+
+# Local app data and generated files
+backend/uploads/
+backend/*.db
+backend/*.sqlite
+backend/*.sqlite3
+backend/backend_structure.txt
+backend/frontend_structure.txt
+backend/error.txt
+project_structure.txt
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,98 @@
+from qdrant_client.models import (
+    Distance,
+    FieldCondition,
+    Filter,
+    FilterSelector,
+    MatchValue,
+    PointStruct,
+    VectorParams,
+)
+from app.core.qdrant import client
+import uuid
+
+COLLECTION_NAME = "document_chunks"
+
+
+def create_collection():
+
+    collections = client.get_collections()
+
+    existing = [
+        c.name
+        for c in collections.collections
+    ]
+
+    if COLLECTION_NAME in existing:
+        print("Collection already exists.")
+        return
+
+    client.create_collection(
+        collection_name=COLLECTION_NAME,
+        vectors_config=VectorParams(
+            size=384,
+            distance=Distance.COSINE,
+        ),
+    )
+
+    print("Collection created successfully!")
+
+
+def store_chunk(
+    chunk_text: str,
+    embedding: list[float],
+    document_id: int,
+    company_id: int,
+    chunk_index: int,
+    page_number: int,
+):
+
+    create_collection()
+
+    client.upsert(
+        collection_name=COLLECTION_NAME,
+        points=[
+            PointStruct(
+                id=str(uuid.uuid4()),
+                vector=embedding,
+                payload={
+                    "document_id": document_id,
+                    "company_id": company_id,
+                    "chunk_index": chunk_index,
+                    "page_number": page_number,
+                    "text": chunk_text,
+                },
+            )
+        ],
+    )
+
+    print("Chunk stored successfully!")
+ 
+def delete_document_vectors(
+    document_id: int,
+):
+    try:
+        client.delete(
+            collection_name=COLLECTION_NAME,
+            points_selector=FilterSelector(
+                filter=Filter(
+                    must=[
+                        FieldCondition(
+                            key="document_id",
+                            match=MatchValue(
+                                value=document_id
+                            ),
+                        )
+                    ]
+                )
+            ),
+        )
+
+        print(
+            f"Deleted Qdrant vectors for document {document_id}"
+        )
+
+    except Exception as error:
+        print(
+            "Failed to delete document vectors:",
+            repr(error),
+        )    
