@@ -39,7 +39,7 @@ from sqlalchemy import inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 import logging
 import time
-from app.core.config import ALLOWED_ORIGINS, FRONTEND_ORIGINS
+from app.core.config import ALLOWED_ORIGINS, FRONTEND_ORIGINS, FRONTEND_URL
 from app.services.storage_service import (
     is_cloud_storage_enabled,
     storage_bucket,
@@ -219,9 +219,14 @@ async def request_logging_middleware(request: Request, call_next):
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=(
-        ALLOWED_ORIGINS
-        or FRONTEND_ORIGINS
+    allow_origins=list(
+        dict.fromkeys(
+            [
+                *ALLOWED_ORIGINS,
+                *FRONTEND_ORIGINS,
+                FRONTEND_URL,
+            ]
+        )
     ),
     allow_origin_regex=(
         os.getenv("FRONTEND_ORIGIN_REGEX")
