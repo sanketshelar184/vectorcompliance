@@ -1,8 +1,8 @@
 import os
 
-from qdrant_client import QdrantClient
-
 from app.core.config import QDRANT_API_KEY, QDRANT_URL
+
+_client = None
 
 
 def _local_qdrant_host() -> str:
@@ -16,13 +16,21 @@ def _local_qdrant_port() -> int:
         return 6333
 
 
-if QDRANT_URL:
-    client = QdrantClient(
-        url=QDRANT_URL,
-        api_key=QDRANT_API_KEY or None,
-    )
-else:
-    client = QdrantClient(
-        host=_local_qdrant_host(),
-        port=_local_qdrant_port(),
-    )
+def get_client():
+    global _client
+
+    if _client is None:
+        from qdrant_client import QdrantClient
+
+        if QDRANT_URL:
+            _client = QdrantClient(
+                url=QDRANT_URL,
+                api_key=QDRANT_API_KEY or None,
+            )
+        else:
+            _client = QdrantClient(
+                host=_local_qdrant_host(),
+                port=_local_qdrant_port(),
+            )
+
+    return _client

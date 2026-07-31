@@ -7,13 +7,14 @@ from qdrant_client.models import (
     PointStruct,
     VectorParams,
 )
-from app.core.qdrant import client
 import uuid
+from app.core.qdrant import get_client
 
 COLLECTION_NAME = "document_chunks"
 
 
 def create_collection():
+    client = get_client()
 
     collections = client.get_collections()
 
@@ -47,6 +48,7 @@ def store_chunk(
 ):
 
     create_collection()
+    client = get_client()
 
     client.upsert(
         collection_name=COLLECTION_NAME,
@@ -71,6 +73,7 @@ def delete_document_vectors(
     document_id: int,
 ):
     try:
+        client = get_client()
         client.delete(
             collection_name=COLLECTION_NAME,
             points_selector=FilterSelector(

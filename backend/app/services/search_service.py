@@ -2,7 +2,7 @@ from app.models.company_framework import CompanyFramework
 from app.models.company_control import CompanyControl
 
 from app.services.embedding_service import generate_embedding
-from app.core.qdrant import client
+from app.core.qdrant import get_client
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 
@@ -21,6 +21,7 @@ COLLECTION_NAME = "document_chunks"
 def search_chunks(query: str, company_id: int, limit: int = 5):
 
     embedding = generate_embedding(query)
+    client = get_client()
 
     results = client.query_points(
         collection_name=COLLECTION_NAME,
@@ -52,6 +53,7 @@ def search_document_chunks(
     limit: int = 5,
 ):
     embedding = generate_embedding(query)
+    client = get_client()
 
     results = client.query_points(
         collection_name=COLLECTION_NAME,

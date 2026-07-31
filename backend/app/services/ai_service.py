@@ -1,9 +1,6 @@
 import json
 from typing import Any
 
-import google.generativeai as genai
-from groq import Groq
-
 from app.core.config import (
     AI_PROVIDER,
     GEMINI_API_KEY,
@@ -13,15 +10,13 @@ from app.core.config import (
 )
 
 
-groq_client = (
-    Groq(api_key=GROQ_API_KEY)
-    if GROQ_API_KEY
-    else None
-)
+groq_client = None
 
 gemini_model = None
 
 if GEMINI_API_KEY:
+    import google.generativeai as genai
+
     genai.configure(
         api_key=GEMINI_API_KEY
     )
@@ -92,6 +87,16 @@ def generate_with_groq(
     prompt: str,
     json_mode: bool = False,
 ) -> str:
+    global groq_client
+
+    if groq_client is None:
+        from groq import Groq
+
+        if GROQ_API_KEY:
+            groq_client = Groq(
+                api_key=GROQ_API_KEY
+            )
+
     if groq_client is None:
         raise RuntimeError(
             "GROQ_API_KEY is not configured."
