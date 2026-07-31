@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta, timezone
-from sqlalchemy import func
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.models.company import Company
@@ -206,7 +206,7 @@ def get_company_analytics(
             CompanyFramework.framework_id,
             func.count(CompanyControl.id).label("total_controls"),
             func.sum(
-                func.case(
+                case(
                     (CompanyControl.status != "NOT_ASSESSED", 1),
                     else_=0,
                 )
