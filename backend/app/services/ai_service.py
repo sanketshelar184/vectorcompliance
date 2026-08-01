@@ -1,5 +1,6 @@
 import json
 from typing import Any
+from urllib import error, parse, request
 
 from app.core.config import (
     AI_PROVIDER,
@@ -11,19 +12,6 @@ from app.core.config import (
 
 
 groq_client = None
-
-gemini_model = None
-
-if GEMINI_API_KEY:
-    import google.generativeai as genai
-
-    genai.configure(
-        api_key=GEMINI_API_KEY
-    )
-
-    gemini_model = genai.GenerativeModel(
-        GEMINI_MODEL
-    )
 
 
 def generate_text(
@@ -147,23 +135,78 @@ def generate_with_groq(
 def generate_with_gemini(
     prompt: str,
 ) -> str:
-    if gemini_model is None:
+    if not GEMINI_API_KEY:
         raise RuntimeError(
             "GEMINI_API_KEY is not configured."
         )
 
-    response = (
-        gemini_model.generate_content(
-            prompt
-        )
+    model = parse.quote(GEMINI_MODEL, safe="")
+    url = (
+        "https://generativelanguage.googleapis.com/"
+        f"v1beta/models/{model}:generateContent"
+    )
+    payload = {
+        "contents": [
+            {
+                "role": "user",
+                "parts": [
+                    {
+                        "text": prompt,
+                    }
+                ],
+            }
+        ],
+        "generationConfig": {
+            "temperature": 0.1,
+        },
+    }
+    api_request = request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "x-goog-api-key": GEMINI_API_KEY,
+        },
+        method="POST",
     )
 
-    if not response.text:
+    try:
+        with request.urlopen(api_request, timeout=60) as response:
+            data = json.loads(response.read().decode("utf-8"))
+    except error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="ignore")
+        raise RuntimeError(
+            f"Gemini request failed ({exc.code}): {detail}"
+        ) from exc
+    except error.URLError as exc:
+        raise RuntimeError(
+            f"Gemini request failed: {exc.reason}"
+        ) from exc
+
+    candidates = data.get("candidates")
+
+    if not isinstance(candidates, list) or not candidates:
+        raise RuntimeError(
+            "Gemini returned no response candidates."
+        )
+
+    parts = (
+        candidates[0]
+        .get("content", {})
+        .get("parts", [])
+    )
+    content = "".join(
+        str(part.get("text", ""))
+        for part in parts
+        if isinstance(part, dict)
+    ).strip()
+
+    if not content:
         raise RuntimeError(
             "Gemini returned an empty response."
         )
 
-    return response.text.strip()
+    return content
 
 
 def parse_json_response(

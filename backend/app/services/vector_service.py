@@ -1,19 +1,13 @@
-from qdrant_client.models import (
-    Distance,
-    FieldCondition,
-    Filter,
-    FilterSelector,
-    MatchValue,
-    PointStruct,
-    VectorParams,
-)
 import uuid
+from app.core.config import EMBEDDING_DIMENSIONS, QDRANT_COLLECTION_NAME
 from app.core.qdrant import get_client
 
-COLLECTION_NAME = "document_chunks"
+COLLECTION_NAME = QDRANT_COLLECTION_NAME
 
 
 def create_collection():
+    from qdrant_client.models import Distance, VectorParams
+
     client = get_client()
 
     collections = client.get_collections()
@@ -30,7 +24,7 @@ def create_collection():
     client.create_collection(
         collection_name=COLLECTION_NAME,
         vectors_config=VectorParams(
-            size=384,
+            size=EMBEDDING_DIMENSIONS,
             distance=Distance.COSINE,
         ),
     )
@@ -46,6 +40,7 @@ def store_chunk(
     chunk_index: int,
     page_number: int,
 ):
+    from qdrant_client.models import PointStruct
 
     create_collection()
     client = get_client()
@@ -72,6 +67,13 @@ def store_chunk(
 def delete_document_vectors(
     document_id: int,
 ):
+    from qdrant_client.models import (
+        FieldCondition,
+        Filter,
+        FilterSelector,
+        MatchValue,
+    )
+
     try:
         client = get_client()
         client.delete(

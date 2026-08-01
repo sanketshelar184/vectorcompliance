@@ -1,6 +1,3 @@
-import fitz
-
-
 def extract_pages(pdf_path: str):
     """
     Returns:
@@ -12,6 +9,8 @@ def extract_pages(pdf_path: str):
         ...
     ]
     """
+
+    import fitz
 
     document = fitz.open(pdf_path)
 

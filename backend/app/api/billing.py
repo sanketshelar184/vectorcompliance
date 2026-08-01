@@ -16,7 +16,6 @@ from app.services.plan_service import get_plan_limits
 from app.core.config import (
     RAZORPAY_KEY_ID,
     RAZORPAY_KEY_SECRET,
-    RAZORPAY_CURRENCY,
 )
 
 router = APIRouter(prefix="/billing", tags=["Billing"])
@@ -37,7 +36,9 @@ class RazorpayVerifyRequest(BaseModel):
     razorpay_signature: str
 
 
-PLAN_PRICES_INR = {
+PLAN_CURRENCY = "USD"
+
+PLAN_PRICES_USD_CENTS = {
     "free": 0,
     "starter": 2900,
     "pro": 7900,
@@ -109,7 +110,7 @@ def create_razorpay_order(
     if not RAZORPAY_KEY_ID or not RAZORPAY_KEY_SECRET:
         raise HTTPException(status_code=500, detail="Razorpay is not configured")
 
-    amount = PLAN_PRICES_INR.get(payload.plan_tier)
+    amount = PLAN_PRICES_USD_CENTS.get(payload.plan_tier)
     if amount is None:
         raise HTTPException(status_code=400, detail="Invalid plan tier")
 
@@ -118,7 +119,7 @@ def create_razorpay_order(
 
     body = json.dumps({
         "amount": amount,
-        "currency": RAZORPAY_CURRENCY,
+        "currency": PLAN_CURRENCY,
         "receipt": f"plan-{current_user.id}-{payload.plan_tier}-{int(datetime.now(timezone.utc).timestamp())}",
         "notes": {
             "user_id": str(current_user.id),

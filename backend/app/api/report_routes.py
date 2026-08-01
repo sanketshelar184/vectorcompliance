@@ -12,7 +12,6 @@ from app.models.user import User
 from fastapi.responses import StreamingResponse
 from io import BytesIO
 
-from app.services.pdf_report_service import generate_company_pdf
 from app.services.plan_service import (
     enforce_export_limit,
     record_export,
@@ -115,6 +114,8 @@ def download_company_report(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    from app.services.pdf_report_service import generate_company_pdf
+
     enforce_export_limit(
         db=db,
         current_user=current_user,

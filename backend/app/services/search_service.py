@@ -1,6 +1,7 @@
 from app.models.company_framework import CompanyFramework
 from app.models.company_control import CompanyControl
 
+from app.core.config import QDRANT_COLLECTION_NAME
 from app.services.embedding_service import generate_embedding
 from app.core.qdrant import get_client
 from sqlalchemy.orm import Session
@@ -15,12 +16,15 @@ from app.models.audit import Audit
 from app.schemas.search import SearchItem, SearchResponse
 
 
-COLLECTION_NAME = "document_chunks"
+COLLECTION_NAME = QDRANT_COLLECTION_NAME
 
 
 def search_chunks(query: str, company_id: int, limit: int = 5):
 
-    embedding = generate_embedding(query)
+    embedding = generate_embedding(
+        query,
+        task_type="RETRIEVAL_QUERY",
+    )
     client = get_client()
 
     results = client.query_points(
@@ -44,15 +48,15 @@ def search_chunks(query: str, company_id: int, limit: int = 5):
 
 
 
-COLLECTION_NAME = "document_chunks"
-
-
 def search_document_chunks(
     query: str,
     document_id: int,
     limit: int = 5,
 ):
-    embedding = generate_embedding(query)
+    embedding = generate_embedding(
+        query,
+        task_type="QUESTION_ANSWERING",
+    )
     client = get_client()
 
     results = client.query_points(

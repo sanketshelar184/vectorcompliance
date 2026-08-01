@@ -62,6 +62,23 @@ GEMINI_MODEL = os.getenv(
     "gemini-2.5-flash",
 )
 
+EMBEDDING_MODEL = os.getenv(
+    "EMBEDDING_MODEL",
+    "gemini-embedding-001",
+).strip()
+
+EMBEDDING_DIMENSIONS = int(
+    os.getenv(
+        "EMBEDDING_DIMENSIONS",
+        "384",
+    )
+)
+
+QDRANT_COLLECTION_NAME = os.getenv(
+    "QDRANT_COLLECTION_NAME",
+    "document_chunks_gemini_384",
+).strip()
+
 BREVO_API_KEY = os.getenv(
     "BREVO_API_KEY",
     "",
@@ -120,4 +137,3 @@ DATABASE_SSLMODE = os.getenv("DATABASE_SSLMODE", "").strip()
 
 RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID", "").strip()
 RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "").strip()
-RAZORPAY_CURRENCY = os.getenv("RAZORPAY_CURRENCY", "INR").strip().upper()

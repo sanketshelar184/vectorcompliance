@@ -30,7 +30,7 @@ export const plans: PlanDefinition[] = [
   {
     key: "free",
     name: "Free",
-    price: "₹0",
+    price: "$0",
     description: "For individuals testing the platform and exploring core compliance workflows.",
     accent: "from-slate-900 via-blue-900 to-indigo-900",
     badge: "Best for trying it out",
@@ -58,7 +58,7 @@ export const plans: PlanDefinition[] = [
   {
     key: "starter",
     name: "Starter",
-    price: "₹29",
+    price: "$29",
     description: "For small teams that need more uploads, more AI usage, and PDF reports.",
     accent: "from-blue-600 via-indigo-600 to-violet-600",
     badge: "Small teams",
@@ -86,7 +86,7 @@ export const plans: PlanDefinition[] = [
   {
     key: "pro",
     name: "Pro",
-    price: "₹79",
+    price: "$79",
     description: "For operational compliance teams that need automation and collaboration.",
     accent: "from-slate-950 via-indigo-950 to-violet-900",
     badge: "Most popular",
