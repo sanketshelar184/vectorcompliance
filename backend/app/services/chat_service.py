@@ -1,4 +1,5 @@
 import json
+import logging
 from typing import Any
 
 from fastapi import HTTPException
@@ -10,6 +11,7 @@ from app.models.chat_conversation import (
 from app.models.chat_message import ChatMessage
 from app.models.company import Company
 from app.models.document import Document
+from app.models.document_chunk import DocumentChunk
 
 from app.services.ai_service import ask_llm
 from app.services.search_service import (
@@ -20,6 +22,13 @@ from app.services.plan_service import (
     enforce_ai_message_limit,
     get_history_cutoff,
 )
+
+
+logger = logging.getLogger(__name__)
+
+MAX_FALLBACK_CONTEXT_CHARS = 30_000
+MAX_FALLBACK_DOCUMENT_CHARS = 10_000
+MAX_FALLBACK_DOCUMENTS = 4
 
 
 ACTIONS = [
@@ -40,6 +49,112 @@ ACTIONS = [
         "label": "Export PDF",
     },
 ]
+
+
+def get_stored_document_text(
+    db: Session,
+    document: Document,
+) -> str:
+    text = str(document.text_content or "").strip()
+
+    if text:
+        return text
+
+    chunks = (
+        db.query(DocumentChunk)
+        .filter(
+            DocumentChunk.document_id == document.id,
+        )
+        .order_by(DocumentChunk.chunk_index.asc())
+        .all()
+    )
+
+    return "\n\n".join(
+        chunk.content.strip()
+        for chunk in chunks
+        if chunk.content and chunk.content.strip()
+    )
+
+
+def build_fallback_source(
+    document: Document,
+    text: str,
+) -> dict[str, Any]:
+    return {
+        "document_id": document.id,
+        "filename": document.filename,
+        "score": 0,
+        "preview": (
+            text[:250] + "..."
+            if len(text) > 250
+            else text
+        ),
+    }
+
+
+def build_document_fallback_context(
+    db: Session,
+    document: Document,
+) -> tuple[str, list[dict[str, Any]]]:
+    text = get_stored_document_text(db, document)
+
+    if not text:
+        return "", []
+
+    bounded_text = text[:MAX_FALLBACK_CONTEXT_CHARS]
+    context = f"Document: {document.filename}\n{bounded_text}"
+
+    return context, [
+        build_fallback_source(document, bounded_text)
+    ]
+
+
+def build_company_fallback_context(
+    db: Session,
+    company_id: int,
+) -> tuple[str, list[dict[str, Any]]]:
+    documents = (
+        db.query(Document)
+        .filter(Document.company_id == company_id)
+        .order_by(
+            Document.uploaded_at.desc(),
+            Document.id.desc(),
+        )
+        .all()
+    )
+
+    context_parts: list[str] = []
+    sources: list[dict[str, Any]] = []
+    remaining_chars = MAX_FALLBACK_CONTEXT_CHARS
+
+    for document in documents:
+        if (
+            len(sources) >= MAX_FALLBACK_DOCUMENTS
+            or remaining_chars <= 0
+        ):
+            break
+
+        text = get_stored_document_text(db, document)
+
+        if not text:
+            continue
+
+        bounded_text = text[
+            : min(
+                MAX_FALLBACK_DOCUMENT_CHARS,
+                remaining_chars,
+            )
+        ]
+
+        context_parts.append(
+            f"Document: {document.filename}\n{bounded_text}"
+        )
+        sources.append(
+            build_fallback_source(document, bounded_text)
+        )
+        remaining_chars -= len(bounded_text)
+
+    return "\n\n".join(context_parts), sources
 
 
 def verify_company_access(
@@ -162,10 +277,18 @@ def ask_question(
         content=question,
     )
 
-    results = search_chunks(
-        question,
-        company_id,
-    )
+    try:
+        results = search_chunks(
+            question,
+            company_id,
+        )
+    except Exception:
+        logger.warning(
+            "Vector search failed for company %s; using stored document text",
+            company_id,
+            exc_info=True,
+        )
+        results = []
 
     context_parts: list[str] = []
     sources: list[dict[str, Any]] = []
@@ -226,6 +349,12 @@ def ask_question(
     )
 
     if not context:
+        context, sources = build_company_fallback_context(
+            db=db,
+            company_id=company_id,
+        )
+
+    if not context:
         answer = (
             "I could not find valid document "
             "content for this company. Please "
@@ -252,7 +381,12 @@ def ask_question(
             question=question,
         )
 
-    except Exception as error:
+    except Exception:
+        logger.warning(
+            "AI request failed for company %s",
+            company_id,
+            exc_info=True,
+        )
         answer = (
             "The AI service is temporarily "
             "unavailable. Please try again later."
@@ -321,10 +455,18 @@ def ask_document_question(
         document_id=document.id,
     )
 
-    results = search_document_chunks(
-        question,
-        document_id,
-    )
+    try:
+        results = search_document_chunks(
+            question,
+            document_id,
+        )
+    except Exception:
+        logger.warning(
+            "Vector search failed for document %s; using stored document text",
+            document_id,
+            exc_info=True,
+        )
+        results = []
 
     context_parts: list[str] = []
     sources: list[dict[str, Any]] = []
@@ -376,6 +518,12 @@ def ask_document_question(
     )
 
     if not context:
+        context, sources = build_document_fallback_context(
+            db=db,
+            document=document,
+        )
+
+    if not context:
         answer = (
             "I could not find valid content "
             "for this document."
@@ -401,7 +549,12 @@ def ask_document_question(
             question=question,
         )
 
-    except Exception as error:
+    except Exception:
+        logger.warning(
+            "AI request failed for document %s",
+            document_id,
+            exc_info=True,
+        )
         answer = (
             "The AI service is temporarily "
             "unavailable. Please try again later."

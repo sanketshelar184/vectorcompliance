@@ -32,10 +32,19 @@ interface Props {
 }
 
 interface Source {
+  document_id?: number;
   filename: string;
-  page: number;
+  page?: number;
+  chunk_index?: number;
   score: number;
   preview: string;
+}
+
+interface DocumentChatResponse {
+  answer?: string;
+  sources?: Source[];
+  detail?: string;
+  message?: string;
 }
 
 interface Message {
@@ -128,13 +137,30 @@ export default function DocumentChatModal({
         }
       );
 
-      const data = await response.json();
+      const responseText = await response.text();
+      let data: DocumentChatResponse = {};
+
+      if (responseText) {
+        try {
+          data = JSON.parse(
+            responseText
+          ) as DocumentChatResponse;
+        } catch {
+          if (!response.ok) {
+            throw new Error(responseText);
+          }
+
+          throw new Error(
+            "The AI service returned an invalid response."
+          );
+        }
+      }
 
       if (!response.ok) {
         throw new Error(
           data.detail ??
             data.message ??
-            "Unable to get an AI response."
+            `Unable to get an AI response (${response.status}).`
         );
       }
 
@@ -374,17 +400,19 @@ export default function DocumentChatModal({
                     </div>
                   </div>
 
-                  <div className="mt-3">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-500">
-                        Similarity
-                      </span>
+                  {source.score > 0 && (
+                    <div className="mt-3">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-slate-500">
+                          Similarity
+                        </span>
 
-                      <span className="font-semibold text-blue-700">
-                        {formatSimilarity(source.score)}
-                      </span>
+                        <span className="font-semibold text-blue-700">
+                          {formatSimilarity(source.score)}
+                        </span>
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {source.preview && (
                     <p className="mt-3 line-clamp-3 text-xs leading-5 text-slate-600">

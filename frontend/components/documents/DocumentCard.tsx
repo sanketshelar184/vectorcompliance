@@ -132,6 +132,8 @@ export default function DocumentCard({
     }
 
     try {
+      setError("");
+
       const response = await fetch(
         `${API_URL}/documents/view/${document.id}`,
         {
@@ -147,7 +149,22 @@ export default function DocumentCard({
       }
 
       if (!response.ok) {
-        throw new Error("Unable to load the PDF.");
+        const responseText = await response.text();
+        let message =
+          responseText || "Unable to load the PDF.";
+
+        try {
+          const data = JSON.parse(responseText) as {
+            detail?: string;
+            message?: string;
+          };
+          message =
+            data.detail || data.message || message;
+        } catch {
+          // Preserve plain-text API errors.
+        }
+
+        throw new Error(message);
       }
 
       const blob = await response.blob();
@@ -159,7 +176,11 @@ export default function DocumentCard({
       }, 60_000);
     } catch (viewError) {
       console.error("Failed to open PDF:", viewError);
-      setError("Unable to open the PDF right now.");
+      setError(
+        viewError instanceof Error
+          ? viewError.message
+          : "Unable to open the PDF right now."
+      );
     }
   }
 

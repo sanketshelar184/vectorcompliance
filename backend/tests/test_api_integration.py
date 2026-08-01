@@ -127,6 +127,10 @@ class ApiIntegrationTests(unittest.TestCase):
             storage_path="/tmp/policy.pdf",
             file_type="pdf",
             file_size=1024,
+            text_content=(
+                "Acme Compliance requires annual access reviews "
+                "and encrypts all production backups."
+            ),
             status="UPLOADED",
             compliance_score=88,
         )
@@ -207,6 +211,97 @@ class ApiIntegrationTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
+
+    def test_missing_document_file_requests_reupload(self):
+        token = self.client.post(
+            "/auth/login",
+            json={
+                "email": self.user.email,
+                "password": "Password123!",
+            },
+        ).json()["access_token"]
+
+        with patch(
+            "app.api.document.open_document_object",
+            side_effect=FileNotFoundError(self.document.storage_path),
+        ):
+            response = self.client.get(
+                f"/documents/view/{self.document.id}",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertIn("upload it again", response.json()["detail"])
+
+    def test_document_chat_falls_back_to_stored_text(self):
+        token = self.client.post(
+            "/auth/login",
+            json={
+                "email": self.user.email,
+                "password": "Password123!",
+            },
+        ).json()["access_token"]
+
+        with patch(
+            "app.services.chat_service.search_document_chunks",
+            side_effect=RuntimeError("Qdrant unavailable"),
+        ), patch(
+            "app.services.chat_service.ask_llm",
+            return_value="The company performs annual access reviews.",
+        ) as ask_llm:
+            response = self.client.post(
+                f"/chat/document/{self.document.id}",
+                headers={"Authorization": f"Bearer {token}"},
+                json={
+                    "company_id": self.company.id,
+                    "question": "How often are access reviews performed?",
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json()["answer"],
+            "The company performs annual access reviews.",
+        )
+        self.assertIn(
+            "annual access reviews",
+            ask_llm.call_args.kwargs["context"],
+        )
+
+    def test_company_chat_falls_back_to_stored_text(self):
+        token = self.client.post(
+            "/auth/login",
+            json={
+                "email": self.user.email,
+                "password": "Password123!",
+            },
+        ).json()["access_token"]
+
+        with patch(
+            "app.services.chat_service.search_chunks",
+            side_effect=RuntimeError("Qdrant unavailable"),
+        ), patch(
+            "app.services.chat_service.ask_llm",
+            return_value="Production backups are encrypted.",
+        ) as ask_llm:
+            response = self.client.post(
+                "/chat/ask",
+                headers={"Authorization": f"Bearer {token}"},
+                json={
+                    "company_id": self.company.id,
+                    "question": "Are backups encrypted?",
+                },
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json()["answer"],
+            "Production backups are encrypted.",
+        )
+        self.assertIn(
+            "encrypts all production backups",
+            ask_llm.call_args.kwargs["context"],
+        )
 
     def test_owner_dashboard_insights_returns_real_data(self):
         token = self.client.post(

@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, UploadFile, File, Form
 from fastapi import Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -17,6 +19,9 @@ from app.services.document_service import (
 )
 from app.models.document import Document
 from app.services.storage_service import open_document_object
+
+
+logger = logging.getLogger(__name__)
 
 
 router = APIRouter(
@@ -83,7 +88,22 @@ def view_document(
     except FileNotFoundError as error:
         raise HTTPException(
             status_code=404,
-            detail="Document file not found",
+            detail=(
+                "The original PDF is no longer available. "
+                "Please delete this document and upload it again."
+            ),
+        ) from error
+    except Exception as error:
+        logger.exception(
+            "Unable to open stored PDF for document %s",
+            document_id,
+        )
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Document storage is temporarily unavailable. "
+                "Please try again shortly."
+            ),
         ) from error
 
     headers = {

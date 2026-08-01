@@ -22,12 +22,14 @@ export default function ChatBox({
   const [sources, setSources] = useState<ChatSource[]>([]);
 
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   async function sendQuestion() {
     if (!question.trim()) return;
 
     try {
       setLoading(true);
+      setError("");
 
       const data = await askAI(
         companyId,
@@ -40,7 +42,11 @@ export default function ChatBox({
 
     } catch (err) {
       console.error(err);
-      alert("AI request failed");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to get an AI response."
+      );
     } finally {
       setLoading(false);
     }
@@ -72,6 +78,12 @@ export default function ChatBox({
       >
         {loading ? "Thinking..." : "Ask AI"}
       </button>
+
+      {error && (
+        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+          {error}
+        </div>
+      )}
 
       {answer && (
         <div className="mt-8 rounded-xl bg-gray-50 p-6">
@@ -107,9 +119,11 @@ export default function ChatBox({
                   {source.excerptCount} excerpt{source.excerptCount > 1 ? "s" : ""}
                 </div>
 
-                <div className="mt-3 text-sm font-medium text-slate-700">
-                  Similarity Score: {formatSimilarity(source.score)}
-                </div>
+                {source.score > 0 && (
+                  <div className="mt-3 text-sm font-medium text-slate-700">
+                    Similarity Score: {formatSimilarity(source.score)}
+                  </div>
+                )}
 
                 <div className="mt-2 text-sm leading-6 text-slate-600 line-clamp-3">
                   {source.preview}
