@@ -6,7 +6,6 @@ async function request(
   options: RequestInit = {}
 ) {
   const token = getToken();
-  const method = options.method ?? "GET";
   const API_URL = getApiBaseUrl();
   const url = `${API_URL}${endpoint}`;
 
@@ -26,6 +25,17 @@ async function request(
 
   if (!response.ok) {
     const text = await response.text();
+    let message = text || `Request failed (${response.status})`;
+
+    try {
+      const data = JSON.parse(text) as {
+        detail?: string;
+        message?: string;
+      };
+      message = data.detail || data.message || message;
+    } catch {
+      // Keep the plain-text response when the API does not return JSON.
+    }
 
     if (response.status === 401) {
       logout();
@@ -33,7 +43,7 @@ async function request(
       throw new Error("Unauthorized");
     }
 
-    throw new Error(text);
+    throw new Error(message);
   }
 
   return response.json();

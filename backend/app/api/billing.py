@@ -61,7 +61,17 @@ def _read_http_error_detail(exc: HTTPError) -> str:
         return payload
 
     if isinstance(data, dict):
-        detail = data.get("error") or data.get("detail") or data.get("message")
+        error_payload = data.get("error")
+
+        if isinstance(error_payload, dict):
+            detail = (
+                error_payload.get("description")
+                or error_payload.get("reason")
+                or error_payload.get("code")
+            )
+        else:
+            detail = error_payload or data.get("detail") or data.get("message")
+
         if detail:
             return str(detail)
 
@@ -150,8 +160,15 @@ def create_razorpay_order(
                 "key_id": RAZORPAY_KEY_ID,
             }
     except (HTTPError, URLError) as exc:
-        if isinstance(exc, HTTPError) and exc.code == 401:
+        if isinstance(exc, HTTPError):
             detail = _read_http_error_detail(exc)
+
+            if exc.code != 401:
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"Razorpay order creation failed: {detail}",
+                ) from exc
+
             raise HTTPException(
                 status_code=502,
                 detail=(
@@ -159,9 +176,12 @@ def create_razorpay_order(
                     "Check RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET. "
                     f"Upstream response: {detail}"
                 ),
-            )
+            ) from exc
 
-        raise HTTPException(status_code=502, detail=f"Razorpay order creation failed: {exc}")
+        raise HTTPException(
+            status_code=502,
+            detail=f"Razorpay order creation failed: {exc}",
+        ) from exc
 
 
 @router.post("/razorpay/verify")

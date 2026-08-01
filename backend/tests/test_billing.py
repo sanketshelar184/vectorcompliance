@@ -1,7 +1,9 @@
 import json
 import os
 import unittest
+from io import BytesIO
 from types import SimpleNamespace
+from urllib.error import HTTPError
 from unittest.mock import MagicMock, patch
 
 os.environ.setdefault("ENVIRONMENT", "development")
@@ -47,6 +49,29 @@ class BillingTests(unittest.TestCase):
         self.assertEqual(payload["amount"], 2900)
         self.assertEqual(payload["currency"], "USD")
         self.assertEqual(result["currency"], "USD")
+
+    def test_razorpay_error_description_is_preserved(self):
+        exc = HTTPError(
+            url="https://api.razorpay.com/v1/orders",
+            code=400,
+            msg="Bad Request",
+            hdrs={},
+            fp=BytesIO(
+                json.dumps(
+                    {
+                        "error": {
+                            "code": "BAD_REQUEST_ERROR",
+                            "description": "International payments are not enabled.",
+                        }
+                    }
+                ).encode("utf-8")
+            ),
+        )
+
+        self.assertEqual(
+            billing._read_http_error_detail(exc),
+            "International payments are not enabled.",
+        )
 
 
 if __name__ == "__main__":

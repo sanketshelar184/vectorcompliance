@@ -36,6 +36,7 @@ export default function PricingPlans() {
   const [paymentState, setPaymentState] = useState<{
     planKey: PlanKey | null;
     status: "idle" | "opening" | "verifying" | "success" | "failed";
+    message?: string;
   }>({
     planKey: null,
     status: "idle",
@@ -153,11 +154,16 @@ export default function PricingPlans() {
             toast.success(`${getPlan(data.plan_tier).name} plan activated`);
           } catch (error) {
             console.error("Payment verification failed:", error);
+            const message = getErrorMessage(
+              error,
+              "Payment was received but could not be verified."
+            );
             setPaymentState({
               planKey,
               status: "failed",
+              message,
             });
-            toast.error("Payment was received but could not be verified.");
+            toast.error(message);
           }
         },
         theme: {
@@ -168,6 +174,7 @@ export default function PricingPlans() {
             setPaymentState({
               planKey,
               status: "failed",
+              message: "Payment was cancelled.",
             });
             toast.info("Payment cancelled.");
           },
@@ -190,25 +197,31 @@ export default function PricingPlans() {
         "payment.failed",
         (response: { error?: { description?: string } }) => {
           console.error("Razorpay payment failed:", response);
+          const message =
+            response.error?.description ??
+            "The payment could not be completed.";
           setPaymentState({
             planKey,
             status: "failed",
+            message,
           });
-          toast.error(
-            response.error?.description ??
-              "The payment could not be completed."
-          );
+          toast.error(message);
         }
       );
 
       razorpay.open();
     } catch (error) {
       console.error("Failed to update plan:", error);
+      const message = getErrorMessage(
+        error,
+        "Unable to update plan right now."
+      );
       setPaymentState({
         planKey,
         status: "failed",
+        message,
       });
-      toast.error("Unable to update plan right now.");
+      toast.error(message);
     } finally {
       setUpdatingPlan(null);
     }
@@ -324,7 +337,8 @@ export default function PricingPlans() {
                     {paymentState.status === "success" &&
                       "Payment confirmed and plan updated."}
                     {paymentState.status === "failed" &&
-                      "Payment flow stopped. You can try again."}
+                      (paymentState.message ??
+                        "Payment flow stopped. You can try again.")}
                   </div>
                 )}
 
@@ -380,6 +394,12 @@ export default function PricingPlans() {
       })}
     </div>
   );
+}
+
+function getErrorMessage(error: unknown, fallback: string) {
+  return error instanceof Error && error.message
+    ? error.message
+    : fallback;
 }
 
 function ensureRazorpayScript() {
