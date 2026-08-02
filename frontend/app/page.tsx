@@ -23,7 +23,7 @@ import {
 
 export default function Home() {
   const { company } = useCompany();
-  const [stats, setStats] = useState({
+  const emptyStats = {
     companies: 0,
     documents: 0,
     questions: 0,
@@ -43,7 +43,9 @@ export default function Home() {
       filename: string;
       score: number;
     }[],
-  });
+  };
+
+  const [stats, setStats] = useState(emptyStats);
 
   useEffect(() => {
     const loadStats = async () => {
@@ -54,7 +56,10 @@ export default function Home() {
           return;
         }
 
-        if (!company) return;
+        if (!company) {
+          setStats(emptyStats);
+          return;
+        }
 
         const data = await getDashboardStats(company.id);
         setStats((prev) => ({

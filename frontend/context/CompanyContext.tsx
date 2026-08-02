@@ -89,6 +89,12 @@ export function CompanyProvider({
         const selectedCompany =
           savedCompany ?? companyArray[0];
 
+        if (!selectedCompany) {
+          setCompanyState(null);
+          localStorage.removeItem("companyId");
+          return;
+        }
+
         setCompanyState(selectedCompany);
 
         localStorage.setItem(
