@@ -69,6 +69,19 @@ class StorageServiceTests(unittest.TestCase):
             self.assertTrue(storage_service.is_cloud_storage_enabled())
             self.assertEqual(storage_service.storage_bucket(), "documents")
 
+    def test_placeholder_cloud_configuration_is_rejected(self):
+        with patch.dict(
+            os.environ,
+            {
+                "DOCUMENT_STORAGE_PROVIDER": "s3",
+                "R2_BUCKET": "your-r2-bucket",
+                "R2_ENDPOINT_URL": "https://<account-id>.r2.cloudflarestorage.com",
+            },
+            clear=False,
+        ):
+            with self.assertRaisesRegex(ValueError, "placeholder"):
+                storage_service.validate_cloud_storage_configuration()
+
 
 if __name__ == "__main__":
     unittest.main()

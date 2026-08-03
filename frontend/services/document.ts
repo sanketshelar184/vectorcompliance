@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
 import { getApiBaseUrl } from "@/lib/api-base";
+import { getToken, logout } from "@/lib/auth";
 
 const API_URL = getApiBaseUrl();
 
@@ -15,8 +16,11 @@ export async function uploadDocument(
   companyId: number,
   file: File
 ) {
-  const token =
-    localStorage.getItem("token");
+  const token = getToken();
+
+  if (!token) {
+    throw new Error("Your session has expired. Please sign in again.");
+  }
 
   const formData = new FormData();
 
@@ -42,10 +46,25 @@ export async function uploadDocument(
     await response.text();
 
   if (!response.ok) {
-    throw new Error(
-      responseText ||
-        "Unable to upload document."
-    );
+    let message =
+      responseText || "Unable to upload document.";
+
+    try {
+      const data = JSON.parse(responseText) as {
+        detail?: string;
+        message?: string;
+      };
+      message = data.detail || data.message || message;
+    } catch {
+      // Keep a plain-text API error.
+    }
+
+    if (response.status === 401) {
+      logout();
+      window.location.href = "/login";
+    }
+
+    throw new Error(message);
   }
 
   if (!responseText) {

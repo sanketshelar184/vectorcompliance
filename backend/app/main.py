@@ -45,6 +45,7 @@ from app.services.storage_service import (
     storage_bucket,
     storage_endpoint_url,
     storage_provider,
+    validate_cloud_storage_configuration,
 )
 
 logger = logging.getLogger(__name__)
@@ -291,6 +292,7 @@ def storage_health():
 
     if is_cloud_storage_enabled():
         try:
+            validate_cloud_storage_configuration()
             payload["bucket"] = storage_bucket()
             payload["endpoint_url"] = storage_endpoint_url()
             payload["configured"] = True

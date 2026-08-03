@@ -211,7 +211,9 @@ export default function UploadDocumentModal({
       );
 
       setError(
-        "Unable to upload the document."
+        error instanceof Error && error.message
+          ? error.message
+          : "Unable to upload the document."
       );
     } finally {
       setUploading(false);

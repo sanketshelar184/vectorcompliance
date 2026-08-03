@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 
 export default function Home() {
-  const { company } = useCompany();
+  const { company, companies } = useCompany();
   const emptyStats = {
     companies: 0,
     documents: 0,
@@ -61,7 +61,16 @@ export default function Home() {
           return;
         }
 
-        const data = await getDashboardStats(company.id);
+        const companyStats =
+          await getDashboardStats(company.id);
+        const data = {
+          ...companyStats,
+          // Accessible companies already come from CompanyContext. The
+          // company dashboard endpoint intentionally returns only metrics
+          // for the selected company.
+          companies: companies.length,
+          documents: companyStats.total_documents,
+        };
         setStats((prev) => ({
           ...prev,
           ...data,
@@ -72,7 +81,7 @@ export default function Home() {
     };
 
     loadStats();
-  }, [company]);
+  }, [company, companies.length]);
 
   // Safely calculate lengths in case backend returns arrays instead of numbers
   const companyCount = Array.isArray(stats.companies) ? stats.companies.length : stats.companies;

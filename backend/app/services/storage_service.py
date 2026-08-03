@@ -62,6 +62,26 @@ def storage_endpoint_url() -> str | None:
     return value or None
 
 
+def validate_cloud_storage_configuration() -> None:
+    if not is_cloud_storage_enabled():
+        return
+
+    bucket = storage_bucket()
+    endpoint = storage_endpoint_url()
+
+    placeholder_values = {
+        "your-r2-bucket",
+        "your-bucket",
+        "<account-id>",
+    }
+
+    if bucket.lower() in placeholder_values:
+        raise ValueError("R2 bucket is still set to a placeholder value")
+
+    if endpoint and any(value in endpoint.lower() for value in placeholder_values):
+        raise ValueError("R2 endpoint is still set to a placeholder value")
+
+
 def storage_public_base_url() -> str | None:
     value = (
         os.getenv("R2_PUBLIC_BASE_URL")
@@ -111,6 +131,7 @@ def upload_document_bytes(
             filename=key,
         )
 
+    validate_cloud_storage_configuration()
     client = _boto3_client()
     client.put_object(
         Bucket=storage_bucket(),
