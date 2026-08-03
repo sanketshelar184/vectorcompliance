@@ -57,6 +57,29 @@ class StorageServiceTests(unittest.TestCase):
         self.assertEqual(result.key, "uploads/test.pdf")
         sys.modules.pop("boto3", None)
 
+    def test_r2_delete_removes_object_from_bucket(self):
+        fake_client = MagicMock()
+        sys.modules["boto3"] = SimpleNamespace(client=MagicMock(return_value=fake_client))
+        with patch.dict(
+            os.environ,
+            {
+                "DOCUMENT_STORAGE_PROVIDER": "s3",
+                "R2_BUCKET": "documents",
+                "R2_REGION": "auto",
+                "R2_ACCESS_KEY_ID": "key",
+                "R2_SECRET_ACCESS_KEY": "secret",
+                "R2_ENDPOINT_URL": "https://example.r2.cloudflarestorage.com",
+            },
+            clear=False,
+        ):
+            storage_service.delete_document_object("uploads/test.pdf")
+
+        fake_client.delete_object.assert_called_once_with(
+            Bucket="documents",
+            Key="uploads/test.pdf",
+        )
+        sys.modules.pop("boto3", None)
+
     def test_storage_health_flags_cloud_mode(self):
         with patch.dict(
             os.environ,

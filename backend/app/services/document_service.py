@@ -495,7 +495,7 @@ def delete_document(
         )
 
     try:
-        remove_file_if_exists(
+        delete_document_object(
             document.storage_path
         )
 

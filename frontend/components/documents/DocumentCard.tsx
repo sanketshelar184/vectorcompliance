@@ -203,7 +203,11 @@ export default function DocumentCard({
         error
       );
 
-      setError("Unable to delete this document.");
+      setError(
+        error instanceof Error && error.message
+          ? error.message
+          : "Unable to delete this document."
+      );
     } finally {
       setDeleting(false);
     }
