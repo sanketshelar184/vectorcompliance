@@ -13,7 +13,7 @@ from app.api import billing
 
 
 class BillingTests(unittest.TestCase):
-    def test_starter_order_uses_us_dollars_and_cents(self):
+    def test_starter_order_uses_configured_currency_and_minor_units(self):
         response = MagicMock()
         response.read.return_value = json.dumps(
             {
@@ -32,6 +32,7 @@ class BillingTests(unittest.TestCase):
         with (
             patch.object(billing, "RAZORPAY_KEY_ID", "rzp_test_key"),
             patch.object(billing, "RAZORPAY_KEY_SECRET", "test-secret"),
+            patch.object(billing, "RAZORPAY_CURRENCY", "USD"),
             patch.object(
                 billing.urllib_request,
                 "urlopen",
@@ -49,6 +50,39 @@ class BillingTests(unittest.TestCase):
         self.assertEqual(payload["amount"], 2900)
         self.assertEqual(payload["currency"], "USD")
         self.assertEqual(result["currency"], "USD")
+
+    def test_starter_order_uses_inr_for_domestic_payments(self):
+        response = MagicMock()
+        response.read.return_value = json.dumps(
+            {
+                "id": "order_test",
+                "amount": 263000,
+                "currency": "INR",
+            }
+        ).encode("utf-8")
+        context_manager = MagicMock()
+        context_manager.__enter__.return_value = response
+        current_user = SimpleNamespace(id=7, email="billing@example.com")
+
+        with (
+            patch.object(billing, "RAZORPAY_KEY_ID", "rzp_test_key"),
+            patch.object(billing, "RAZORPAY_KEY_SECRET", "test-secret"),
+            patch.object(billing, "RAZORPAY_CURRENCY", "INR"),
+            patch.object(
+                billing.urllib_request,
+                "urlopen",
+                return_value=context_manager,
+            ) as urlopen,
+        ):
+            result = billing.create_razorpay_order(
+                billing.RazorpayOrderRequest(plan_tier="starter"),
+                current_user=current_user,
+            )
+
+        payload = json.loads(urlopen.call_args.args[0].data.decode("utf-8"))
+        self.assertEqual(payload["amount"], 263000)
+        self.assertEqual(payload["currency"], "INR")
+        self.assertEqual(result["currency"], "INR")
 
     def test_razorpay_error_description_is_preserved(self):
         exc = HTTPError(

@@ -14,6 +14,7 @@ from app.dependencies.auth import get_current_user
 from app.models.user import User
 from app.services.plan_service import get_plan_limits
 from app.core.config import (
+    RAZORPAY_CURRENCY,
     RAZORPAY_KEY_ID,
     RAZORPAY_KEY_SECRET,
 )
@@ -36,13 +37,19 @@ class RazorpayVerifyRequest(BaseModel):
     razorpay_signature: str
 
 
-PLAN_CURRENCY = "USD"
-
-PLAN_PRICES_USD_CENTS = {
-    "free": 0,
-    "starter": 2900,
-    "pro": 7900,
-    "enterprise": 0,
+PLAN_PRICES_MINOR_UNITS = {
+    "INR": {
+        "free": 0,
+        "starter": 263000,
+        "pro": 716500,
+        "enterprise": 0,
+    },
+    "USD": {
+        "free": 0,
+        "starter": 2900,
+        "pro": 7900,
+        "enterprise": 0,
+    },
 }
 
 
@@ -120,7 +127,14 @@ def create_razorpay_order(
     if not RAZORPAY_KEY_ID or not RAZORPAY_KEY_SECRET:
         raise HTTPException(status_code=500, detail="Razorpay is not configured")
 
-    amount = PLAN_PRICES_USD_CENTS.get(payload.plan_tier)
+    prices = PLAN_PRICES_MINOR_UNITS.get(RAZORPAY_CURRENCY)
+    if prices is None:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Unsupported Razorpay currency: {RAZORPAY_CURRENCY}",
+        )
+
+    amount = prices.get(payload.plan_tier)
     if amount is None:
         raise HTTPException(status_code=400, detail="Invalid plan tier")
 
@@ -129,7 +143,7 @@ def create_razorpay_order(
 
     body = json.dumps({
         "amount": amount,
-        "currency": PLAN_CURRENCY,
+        "currency": RAZORPAY_CURRENCY,
         "receipt": f"plan-{current_user.id}-{payload.plan_tier}-{int(datetime.now(timezone.utc).timestamp())}",
         "notes": {
             "user_id": str(current_user.id),
